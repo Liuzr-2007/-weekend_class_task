@@ -23,14 +23,13 @@ int percentOf(uint32_t value, uint32_t total) {
     if (total == 0) {
         return 0;
     }
-    int p = static_cast<int>(value * 100 / total);
-    return p > 100 ? 100 : p;
+    return value >= total ? 100 : static_cast<int>(static_cast<uint64_t>(value) * 100 / total);
 }
 
 }  // namespace
 
 void SportScreen::onCreate(lv_obj_t* parent) {
-    ui::makeLabel(parent, "今日步数", ui::textFont(), ui::Ink::Muted, 48, 72);
+    ui::makeLabel(parent, "步数", ui::textFont(), ui::Ink::Muted, 48, 72);
     m_steps = ui::makeValue(parent, ui::clockFont(), ui::Ink::Sport, 40, 86);
     ui::makeLabel(parent, "步", ui::textFont(), ui::Ink::Muted, 136, 172);
 
@@ -94,7 +93,11 @@ void SportScreen::layoutBars(const ui::Model& model) {
 
 void SportScreen::refresh(const ui::Model& model) {
     char buffer[48];
-    if (ui::fmtSteps(model.steps, buffer, sizeof(buffer))) {
+    if (m_steps != nullptr && ui::fmtSteps(model.steps, buffer, sizeof(buffer))) {
+        const lv_font_t* font = model.steps < 100000 ? ui::clockFont() : ui::numberFont();
+        if (lv_obj_get_style_text_font(m_steps, 0) != font) {
+            lv_obj_set_style_text_font(m_steps, font, 0);
+        }
         ui::setText(m_steps, buffer);
     }
     const int percent = percentOf(model.steps, kGoalSteps);
@@ -111,8 +114,9 @@ void SportScreen::refresh(const ui::Model& model) {
 
     std::snprintf(line, sizeof(line), "%.1f", static_cast<double>(model.distanceM) / 1000.0);
     ui::setText(m_distance, line);
-    std::snprintf(line, sizeof(line), "%u", static_cast<unsigned>(model.kcal));
-    ui::setText(m_kcal, line);
+    if (ui::fmtKcal(model.kcal, line, sizeof(line))) {
+        ui::setText(m_kcal, line);
+    }
     std::snprintf(line, sizeof(line), "%u", static_cast<unsigned>(model.activeMin));
     ui::setText(m_active, line);
     layoutBars(model);
